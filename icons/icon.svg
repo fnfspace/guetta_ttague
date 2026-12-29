@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="그따따그">
+  <rect width="512" height="512" rx="116" fill="#f8f5ed"/>
+  <path d="M111 124c0-21 17-38 38-38h214c21 0 38 17 38 38v264c0 21-17 38-38 38H149c-21 0-38-17-38-38z" fill="#fff" stroke="#64bfa8" stroke-width="24"/>
+  <path d="M152 345c40-102 77-164 111-187 22 44 30 100 25 168 31-54 54-80 72-79" fill="none" stroke="#263c35" stroke-linecap="round" stroke-width="24"/>
+  <path d="m156 349 154-1" fill="none" stroke="#f1b84b" stroke-linecap="round" stroke-width="20"/>
+  <path d="m331 107 70 70-39 39-70-70z" fill="#64bfa8"/>
+  <path d="m292 146 70 70-142 142-87 17 17-87z" fill="#7bd0bb" stroke="#318f78" stroke-linejoin="round" stroke-width="12"/>
+  <path d="m133 375 87-17-70-70z" fill="#f2d2a8"/>
+</svg>

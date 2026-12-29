@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#f8f5ed">
+  <meta name="description" content="사진이나 그림 위에 직접 따라 그리는 로컬 전용 그림 앱">
+  <title>그따따그</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="home-screen" class="screen home-screen">
+      <header class="home-header">
+        <div class="brand">
+          <img src="icons/icon.svg" alt="" width="58" height="58">
+          <div>
+            <h1>그따따그</h1>
+            <p>그림따라, 따라그림. 한 장 시작해 볼까요?</p>
+          </div>
+        </div>
+        <button id="settings-button" class="icon-button" type="button" aria-label="설정">⚙</button>
+      </header>
+
+      <section class="start-card">
+        <div class="start-copy">
+          <span class="eyebrow">새 스케치북</span>
+          <h2>그림을 올리고<br>나만의 선으로 따라 그려요</h2>
+          <p>이미지는 이 기기 안에서만 사용되며 서버로 전송되지 않습니다.</p>
+        </div>
+        <div class="start-actions">
+          <button id="choose-image-button" class="primary-button" type="button">
+            <span aria-hidden="true">＋</span> 새 그림 시작
+          </button>
+          <button id="blank-page-button" class="secondary-button" type="button">
+            <span aria-hidden="true">□</span> 빈 종이에 그리기
+          </button>
+          <button id="import-project-button" class="secondary-button" type="button">프로젝트 불러오기</button>
+        </div>
+        <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        <input id="project-input" type="file" accept=".geurimdraw,application/json" hidden>
+      </section>
+
+      <section class="recent-section">
+        <div class="section-heading">
+          <h2>샘플로 시작하기</h2>
+          <span class="muted">그림을 선택해 바로 따라 그려요</span>
+        </div>
+        <div id="sample-list" class="sample-list">
+          <button type="button" class="sample-card" data-file="귀여운 바다거북 산호초 탐험.png" data-name="바다거북 산호초 탐험">
+            <img src="samples/귀여운 바다거북 산호초 탐험.png" alt="바다거북 선화"><span>바다거북</span>
+          </button>
+          <button type="button" class="sample-card" data-file="귀여운 사자물고기 산호초 모험.png" data-name="사자물고기 산호초 모험">
+            <img src="samples/귀여운 사자물고기 산호초 모험.png" alt="사자물고기 선화"><span>사자물고기</span>
+          </button>
+          <button type="button" class="sample-card" data-file="도토리 숲속 다람쥐 삼총사.png" data-name="숲속 다람쥐 삼총사">
+            <img src="samples/도토리 숲속 다람쥐 삼총사.png" alt="다람쥐 선화"><span>다람쥐 삼총사</span>
+          </button>
+          <button type="button" class="sample-card" data-file="산호초 속 화려한 쏠배감펭.png" data-name="산호초 속 쏠배감펭">
+            <img src="samples/산호초 속 화려한 쏠배감펭.png" alt="쏠배감펭 선화"><span>쏠배감펭</span>
+          </button>
+          <button type="button" class="sample-card" data-file="선사시대 호수의 브라키오사우루스.png" data-name="선사시대 브라키오사우루스">
+            <img src="samples/선사시대 호수의 브라키오사우루스.png" alt="브라키오사우루스 선화"><span>브라키오사우루스</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="recent-section">
+        <div class="section-heading">
+          <h2>내가 저장한 그림</h2>
+          <span id="project-count" class="muted">0개</span>
+        </div>
+        <div id="project-list" class="project-list"></div>
+        <div id="empty-projects" class="empty-projects">
+          <span aria-hidden="true">✏️</span>
+          <p>저장한 그림이 여기에 보여요.</p>
+        </div>
+      </section>
+    </section>
+
+    <section id="editor-screen" class="screen editor-screen" hidden>
+      <header class="editor-header">
+        <button id="home-button" class="icon-button" type="button" aria-label="처음 화면">←</button>
+        <div class="project-title">
+          <input id="project-name" value="새 그따따그" maxlength="40" aria-label="작품 이름">
+          <span id="save-state">저장되지 않음</span>
+        </div>
+        <div class="header-actions">
+          <button id="fullscreen-button" class="icon-button" type="button" aria-label="전체 화면" title="전체 화면">⛶</button>
+          <button id="undo-button" class="icon-button" type="button" aria-label="실행 취소" title="실행 취소">↶</button>
+          <button id="redo-button" class="icon-button" type="button" aria-label="다시 실행" title="다시 실행">↷</button>
+          <button id="save-button" class="secondary-button compact" type="button">저장</button>
+          <button id="export-button" class="primary-button compact" type="button">내보내기</button>
+        </div>
+      </header>
+
+      <div class="editor-body">
+        <aside class="tool-rail" aria-label="그리기 도구">
+          <button class="tool-button active" type="button" data-tool="pen" aria-label="펜" title="펜">
+            <span>✎</span><small>펜</small>
+          </button>
+          <button class="tool-button" type="button" data-tool="eraser" aria-label="지우개" title="지우개">
+            <span>◇</span><small>지우개</small>
+          </button>
+          <button class="tool-button" type="button" data-tool="line" aria-label="직선" title="직선">
+            <span>╱</span><small>직선</small>
+          </button>
+          <button class="tool-button" type="button" data-tool="rectangle" aria-label="사각형" title="사각형">
+            <span>□</span><small>사각형</small>
+          </button>
+          <button class="tool-button" type="button" data-tool="ellipse" aria-label="원" title="원">
+            <span>○</span><small>원</small>
+          </button>
+          <button class="tool-button" type="button" data-tool="fill" aria-label="채우기" title="채우기">
+            <span>◒</span><small>채우기</small>
+          </button>
+          <button id="symmetry-button" class="tool-button" type="button" aria-pressed="false" aria-label="좌우 대칭" title="좌우 대칭">
+            <span>⋈</span><small>대칭</small>
+          </button>
+          <div class="rail-divider"></div>
+          <button id="reference-toggle" class="tool-button" type="button" aria-label="원본 숨기기" title="원본 숨기기">
+            <span>◉</span><small>원본</small>
+          </button>
+          <button id="reference-settings-button" class="tool-button" type="button" aria-label="원본 설정" title="원본 설정">
+            <span>☷</span><small>배경 설정</small>
+          </button>
+          <button id="clear-button" class="tool-button danger-tool" type="button" aria-label="전체 지우기" title="전체 지우기">
+            <span>×</span><small>모두 지움</small>
+          </button>
+        </aside>
+
+        <section class="canvas-area" aria-label="그림 영역">
+          <div id="canvas-stage" class="canvas-stage">
+            <canvas id="reference-canvas" aria-hidden="true"></canvas>
+            <canvas id="drawing-canvas" aria-label="따라 그리는 그림 캔버스"></canvas>
+          </div>
+          <div id="zoom-tools" class="zoom-tools">
+            <button id="zoom-out-button" class="mini-button" type="button" aria-label="축소">−</button>
+            <span id="zoom-label">100%</span>
+            <button id="zoom-in-button" class="mini-button" type="button" aria-label="확대">＋</button>
+            <button id="fit-button" class="mini-button wide" type="button">화면 맞춤</button>
+          </div>
+          <div class="gesture-hint" aria-label="화면 조작 도움말">
+            <span class="touch-hint">손가락 두 개로 화면을 움직이거나 크게 보세요</span>
+            <span class="desktop-hint"><kbd>Space</kbd>를 누른 채 마우스를 움직이면 화면 이동</span>
+          </div>
+        </section>
+      </div>
+
+      <footer class="editor-footer">
+        <div class="option-group pen-group">
+          <span class="option-label">펜</span>
+          <button class="pen-choice active" type="button" data-pen="pen" aria-pressed="true"><span class="pen-symbol" aria-hidden="true">●</span>기본</button>
+          <button class="pen-choice" type="button" data-pen="pencil" aria-pressed="false"><span class="pen-symbol" aria-hidden="true">✎</span>연필</button>
+          <button class="pen-choice" type="button" data-pen="crayon" aria-pressed="false"><span class="pen-symbol" aria-hidden="true">▰</span>크레파스</button>
+          <button class="pen-choice" type="button" data-pen="highlighter" aria-pressed="false"><span class="pen-symbol" aria-hidden="true">━</span>형광펜</button>
+          <button class="pen-choice" type="button" data-pen="brush" aria-pressed="false"><span class="pen-symbol" aria-hidden="true">◒</span>붓</button>
+        </div>
+        <div class="option-group color-group">
+          <span class="option-label">색</span>
+          <div id="color-palette" class="color-palette" aria-label="색상"></div>
+          <label class="custom-color" title="색 직접 선택">
+            <input id="custom-color-input" type="color" value="#222222">
+            <span aria-hidden="true">+</span>
+          </label>
+        </div>
+        <label class="option-group width-group">
+          <span class="option-label">굵기</span>
+          <span id="width-preview" class="width-preview"></span>
+          <input id="width-input" type="range" min="1" max="32" value="5">
+          <output id="width-output">5</output>
+        </label>
+      </footer>
+
+      <section id="reference-panel" class="popover reference-panel" hidden>
+        <div class="popover-heading">
+          <h2>종이처럼 만들기</h2>
+          <button id="close-reference-panel" class="mini-button" type="button" aria-label="닫기">×</button>
+        </div>
+        <label>
+          원본 투명도
+          <input id="opacity-input" type="range" min="10" max="80" value="28">
+          <output id="opacity-output">28%</output>
+        </label>
+        <label>
+          원본 흐림
+          <input id="blur-input" type="range" min="0" max="8" value="1" step="0.5">
+          <output id="blur-output">1px</output>
+        </label>
+        <label>
+          원본 크기
+          <input id="image-scale-input" type="range" min="50" max="150" value="100">
+          <output id="image-scale-output">100%</output>
+        </label>
+        <div class="position-control">
+          <span>원본 위치</span>
+          <div class="position-buttons" aria-label="원본 위치 이동">
+            <button class="mini-button" type="button" data-move-x="0" data-move-y="-1" aria-label="위로">↑</button>
+            <button class="mini-button" type="button" data-move-x="-1" data-move-y="0" aria-label="왼쪽">←</button>
+            <button class="mini-button" type="button" data-move-x="0" data-move-y="1" aria-label="아래로">↓</button>
+            <button class="mini-button" type="button" data-move-x="1" data-move-y="0" aria-label="오른쪽">→</button>
+          </div>
+        </div>
+        <div class="popover-row">
+          <button id="center-image-button" class="secondary-button compact" type="button">가운데 맞춤</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="settings-dialog" class="app-dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2>설정</h2>
+        <button class="mini-button" value="cancel" aria-label="닫기">×</button>
+      </div>
+      <label class="dialog-setting">
+        <span>손가락으로 그리기</span>
+        <input id="touch-drawing-input" type="checkbox" checked>
+      </label>
+      <label class="dialog-setting">
+        <span>스타일러스 압력 사용</span>
+        <input id="pressure-input" type="checkbox" checked>
+      </label>
+      <label class="dialog-setting">
+        <span>손바닥 터치 자동 방지</span>
+        <input id="palm-rejection-input" type="checkbox" checked>
+      </label>
+      <label class="dialog-setting">
+        <span>선 안정화</span>
+        <select id="stabilization-input">
+          <option value="0">끔</option>
+          <option value="0.35">약함</option>
+          <option value="0.62" selected>보통</option>
+          <option value="0.82">강함</option>
+        </select>
+      </label>
+      <label class="dialog-setting">
+        <span>기본 투명도</span>
+        <input id="default-opacity-input" type="range" min="10" max="80" value="28">
+        <output id="default-opacity-output">28%</output>
+      </label>
+      <p class="privacy-note">모든 이미지와 작업은 이 기기의 브라우저 저장소에만 보관됩니다.</p>
+      <button class="primary-button dialog-done" value="done">완료</button>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog" class="app-dialog export-dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2>그림 내보내기</h2>
+        <button class="mini-button" value="cancel" aria-label="닫기">×</button>
+      </div>
+      <div class="export-options">
+        <button data-export="drawing" type="button"><span>✏️</span><strong>내 그림</strong><small>배경 없이 또는 흰 종이로</small></button>
+        <button data-export="combined" type="button"><span>🖼️</span><strong>원본 포함</strong><small>원본과 내 그림을 함께</small></button>
+        <button data-export="compare" type="button"><span>◫</span><strong>비교 그림</strong><small>원본과 결과를 나란히</small></button>
+        <button data-export="project" type="button"><span>📦</span><strong>프로젝트</strong><small>나중에 이어 그리기</small></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="clear-dialog" class="app-dialog confirm-dialog">
+    <form method="dialog">
+      <h2>그린 선을 모두 지울까요?</h2>
+      <p>원본 그림은 그대로 남아 있습니다.</p>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel">취소</button>
+        <button id="confirm-clear-button" class="danger-button" value="confirm">모두 지우기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="blank-page-dialog" class="app-dialog blank-page-dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2>종이 방향 선택</h2>
+        <button class="mini-button" value="cancel" aria-label="닫기">×</button>
+      </div>
+      <div class="paper-options">
+        <button type="button" data-paper-width="1600" data-paper-height="1000">
+          <span class="paper-shape landscape"></span>
+          <strong>가로</strong>
+          <small>1600 × 1000</small>
+        </button>
+        <button type="button" data-paper-width="1200" data-paper-height="1200">
+          <span class="paper-shape square"></span>
+          <strong>정사각형</strong>
+          <small>1200 × 1200</small>
+        </button>
+        <button type="button" data-paper-width="1000" data-paper-height="1600">
+          <span class="paper-shape portrait"></span>
+          <strong>세로</strong>
+          <small>1000 × 1600</small>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
