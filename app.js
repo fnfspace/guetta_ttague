@@ -38,9 +38,9 @@ const state = {
   stylusReleaseAt: 0,
   palmRejection: true,
   stabilization: 0.62,
-  symmetry: false,
   shapeStart: null,
   shapeDraft: null,
+  shapeShift: false,
 };
 
 const COLORS = ["#222222", "#777777", "#e34f48", "#f29a38", "#f0cf3f", "#53ad77", "#2c8bc7", "#7261b6", "#bb67a5", "#8f5d3d"];
@@ -390,6 +390,7 @@ function beginStroke(event) {
   }
   if (["line", "rectangle", "ellipse"].includes(state.tool)) {
     state.shapeStart = canvasPoint(event);
+    state.shapeShift = event.shiftKey;
     state.shapeDraft = drawingContext.getImageData(0, 0, els.drawingCanvas.width, els.drawingCanvas.height);
     state.drawingStroke = true;
     return;
@@ -418,6 +419,7 @@ function continueStroke(event) {
   if (!state.drawingStroke) return;
   event.preventDefault();
   if (state.shapeStart) {
+    state.shapeShift = event.shiftKey;
     drawShapePreview(canvasPoint(event));
     return;
   }
@@ -459,9 +461,11 @@ function endStroke(event) {
   }
   if (!state.drawingStroke) return;
   if (state.shapeStart) {
+    state.shapeShift = event.shiftKey;
     drawShapePreview(canvasPoint(event));
     state.shapeStart = null;
     state.shapeDraft = null;
+    state.shapeShift = false;
   }
   state.drawingStroke = false;
   state.strokeUndoActive = false;
@@ -522,13 +526,6 @@ function updateCanvasGesture() {
 
 function drawStrokePoint(point, previousPoint) {
   drawSingleStroke(point, previousPoint);
-  if (state.symmetry && state.tool === "pen") {
-    const width = els.drawingCanvas.width;
-    drawSingleStroke(
-      { ...point, x: width - point.x },
-      previousPoint ? { ...previousPoint, x: width - previousPoint.x } : null,
-    );
-  }
 }
 
 function drawSingleStroke(point, previousPoint) {
@@ -670,6 +667,7 @@ function drawBrushStroke(point, previousPoint, width) {
 function drawShapePreview(endPoint) {
   drawingContext.putImageData(state.shapeDraft, 0, 0);
   const start = state.shapeStart;
+  const constrainedEnd = constrainShapePoint(start, endPoint, state.shapeShift);
   drawingContext.save();
   drawingContext.strokeStyle = state.color;
   drawingContext.fillStyle = state.color;
@@ -679,15 +677,15 @@ function drawShapePreview(endPoint) {
   drawingContext.beginPath();
   if (state.tool === "line") {
     drawingContext.moveTo(start.x, start.y);
-    drawingContext.lineTo(endPoint.x, endPoint.y);
+    drawingContext.lineTo(constrainedEnd.x, constrainedEnd.y);
   } else if (state.tool === "rectangle") {
-    drawingContext.rect(start.x, start.y, endPoint.x - start.x, endPoint.y - start.y);
+    drawingContext.rect(start.x, start.y, constrainedEnd.x - start.x, constrainedEnd.y - start.y);
   } else {
     drawingContext.ellipse(
-      (start.x + endPoint.x) / 2,
-      (start.y + endPoint.y) / 2,
-      Math.abs(endPoint.x - start.x) / 2,
-      Math.abs(endPoint.y - start.y) / 2,
+      (start.x + constrainedEnd.x) / 2,
+      (start.y + constrainedEnd.y) / 2,
+      Math.abs(constrainedEnd.x - start.x) / 2,
+      Math.abs(constrainedEnd.y - start.y) / 2,
       0,
       0,
       Math.PI * 2,
@@ -695,6 +693,27 @@ function drawShapePreview(endPoint) {
   }
   drawingContext.stroke();
   drawingContext.restore();
+}
+
+function constrainShapePoint(start, end, enabled) {
+  if (!enabled) return end;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (state.tool === "line") {
+    const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+    const distance = Math.hypot(dx, dy);
+    return {
+      x: start.x + Math.cos(angle) * distance,
+      y: start.y + Math.sin(angle) * distance,
+      pressure: end.pressure,
+    };
+  }
+  const size = Math.max(Math.abs(dx), Math.abs(dy));
+  return {
+    x: start.x + Math.sign(dx || 1) * size,
+    y: start.y + Math.sign(dy || 1) * size,
+    pressure: end.pressure,
+  };
 }
 
 function hexToRgba(hex) {
@@ -786,6 +805,17 @@ function chooseTool(tool) {
   $$(".tool-button[data-tool]").forEach((button) => {
     button.classList.toggle("active", button.dataset.tool === tool);
   });
+}
+
+function openToolOptions(tool = state.tool) {
+  $(".pen-group").hidden = tool !== "pen";
+  $(".color-group").hidden = tool === "eraser";
+  $(".width-group").hidden = tool === "fill";
+  els.editor.classList.add("options-open");
+}
+
+function closeToolOptions() {
+  els.editor.classList.remove("options-open");
 }
 
 function choosePen(pen) {
@@ -1009,7 +1039,6 @@ function createExportCanvas(type, background = "transparent") {
     context.fillText("따라 그린 원본", 16, 36);
     context.fillText("완성한 그림", width + 48, 36);
     drawFullReference(context, 16, 52, width, height);
-    context.drawImage(els.drawingCanvas, 16, 52, width, height);
     context.fillStyle = "#ffffff";
     context.fillRect(width + 48, 52, width, height);
     context.drawImage(els.drawingCanvas, width + 48, 52, width, height);
@@ -1060,14 +1089,11 @@ function safeFilename(extension) {
 }
 
 async function exportPng(type) {
-  let background = "white";
-  if (type === "drawing") {
-    background = window.confirm("투명 배경으로 저장할까요?\n[취소]를 누르면 흰 종이 배경으로 저장합니다.") ? "transparent" : "white";
-  }
+  const background = "white";
   const blob = await canvasToBlob(createExportCanvas(type, background));
   const saved = await saveExportFile(blob, "png");
   if (!saved) return;
-  notify("PNG 그림을 내보냈어요.");
+  notify("PNG 그림을 저장했어요.");
 }
 
 async function exportProject() {
@@ -1077,7 +1103,7 @@ async function exportProject() {
     "geurimdraw",
   );
   if (!saved) return;
-  notify("이어 그릴 수 있는 프로젝트를 내보냈어요.");
+  notify("프로젝트를 저장했어요.");
 }
 
 async function saveExportFile(blob, extension) {
@@ -1182,14 +1208,12 @@ function bindEvents() {
   $("#home-button").addEventListener("click", () => showHome().catch(showError));
   $("#undo-button").addEventListener("click", undo);
   $("#redo-button").addEventListener("click", redo);
-  $("#save-button").addEventListener("click", () => saveProject().catch(showError));
   $("#export-button").addEventListener("click", () => $("#export-dialog").showModal());
-  $$(".tool-button[data-tool]").forEach((button) => button.addEventListener("click", () => chooseTool(button.dataset.tool)));
-  $("#symmetry-button").addEventListener("click", () => {
-    state.symmetry = !state.symmetry;
-    $("#symmetry-button").classList.toggle("active", state.symmetry);
-    $("#symmetry-button").setAttribute("aria-pressed", String(state.symmetry));
-    notify(state.symmetry ? "좌우 대칭 그리기를 켰어요." : "좌우 대칭 그리기를 껐어요.");
+  $$(".tool-button[data-tool]").forEach((button) => {
+    button.addEventListener("click", () => {
+      chooseTool(button.dataset.tool);
+      openToolOptions(button.dataset.tool);
+    });
   });
   $$(".pen-choice").forEach((button) => button.addEventListener("click", () => choosePen(button.dataset.pen)));
   $("#custom-color-input").addEventListener("input", (event) => chooseColor(event.target.value));
@@ -1254,6 +1278,11 @@ function bindEvents() {
     applyZoom();
   });
   $("#fit-button").addEventListener("click", fitCanvas);
+  $(".canvas-area").addEventListener("pointerdown", (event) => {
+    if (!event.target.closest("#zoom-tools") && els.editor.classList.contains("options-open")) {
+      closeToolOptions();
+    }
+  });
   $("#fullscreen-button").addEventListener("click", async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();

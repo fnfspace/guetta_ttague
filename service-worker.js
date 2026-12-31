@@ -1,4 +1,4 @@
-const CACHE_NAME = "graddag-v15";
+const CACHE_NAME = "graddag-v23";
 const APP_FILES = [
   "./",
   "./index.html",
